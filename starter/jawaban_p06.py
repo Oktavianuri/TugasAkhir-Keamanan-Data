@@ -1,4 +1,4 @@
-"""Lembar jawaban Pertemuan 6 — penyamaran dan penekanan sel kecil.
+"""Lembar jawaban Pertemuan 6 — penyamaran dan penyembunyian sel kecil.
 
 Lengkapi tiga bagian bertanda TODO. Bagian lain sudah jadi dan tidak perlu
 diubah. Taruh berkas ini di folder starter/ pada proyek
@@ -11,8 +11,8 @@ Aturan yang berlaku sepanjang berkas ini:
 
   - kunci dibaca dari berkas melalui muat_kunci(), tidak pernah ditulis di
     dalam kode;
-  - nilai yang ditekan diwakili None, bukan 0 dan bukan string kosong,
-    supaya "ditekan" tidak tertukar dengan "memang nol".
+  - nilai yang disembunyikan diwakili None, bukan 0 dan bukan string kosong,
+    supaya "disembunyikan" tidak tertukar dengan "memang nol".
 """
 
 from __future__ import annotations
@@ -103,15 +103,27 @@ def baca_dataset() -> list[dict]:
 
 
 def samarkan(kode_mahasiswa: str, kunci: bytes) -> str:
-    # 1. Ubah teks kode mahasiswa menjadi byte
-    pesan = kode_mahasiswa.encode("utf-8")
-    
-    # 2. Buat hash berkunci menggunakan hmac dan sha256
-    hasil_hash = hmac.new(kunci, pesan, hashlib.sha256).hexdigest()
-    
-    # 3. Kembalikan 16 karakter pertama (format heksadesimal)
-    return hasil_hash[:16]
+    """Ubah kode mahasiswa menjadi pengenal tersamar.
 
+    Yang harus dipenuhi:
+
+      1. kode yang sama menghasilkan pengenal yang sama, supaya baris milik
+         satu orang tetap dapat digabungkan di dalam satu laporan;
+      2. kunci yang berbeda menghasilkan pengenal yang berbeda untuk kode
+         yang sama, supaya dua laporan tidak dapat saling dikaitkan;
+      3. pengenalnya tidak dapat dibalik dengan menebak seluruh kemungkinan
+         NIM — inilah sebab hash biasa tidak cukup, seperti yang ditunjukkan
+         bagian 1 pada contoh_penyamaran.py;
+      4. hasilnya teks heksadesimal sepanjang 16 karakter.
+
+    Petunjuk: hmac.new(kunci, pesan, hashlib.sha256).hexdigest() menghasilkan
+    hash berkunci. Pesan harus berupa byte, jadi ubah kode mahasiswa lebih
+    dahulu dengan .encode("utf-8"). Ambil 16 karakter pertamanya dengan
+    potongan [:16].
+    """
+    pesan = kode_mahasiswa.encode("utf-8")
+    hasil = hmac.new(kunci, pesan, hashlib.sha256).hexdigest()
+    return hasil[:16]
 
 # ---------------------------------------------------------------------
 # TODO 2 — Peringkasan kelompok
@@ -119,74 +131,139 @@ def samarkan(kode_mahasiswa: str, kunci: bytes) -> str:
 
 
 def ringkas_kelompok(baris: list[dict]) -> list[dict]:
-    mahasiswa = collections.defaultdict(set)
-    didampingi = collections.defaultdict(set)
-    
-    # Hitung orang menggunakan set()
-    for satu in baris:
-        kunci = (satu["program_studi"], int(satu["semester"]))
-        mahasiswa[kunci].add(satu["kode_mahasiswa"])
-        if satu["status_pendampingan"] == "Ya":
-            didampingi[kunci].add(satu["kode_mahasiswa"])
+    """Ringkas dataset menjadi satu baris per program studi dan semester.
 
-    # Bentuk senarai keluaran sesuai struktur yang diminta
+    Kembalikan senarai kamus dengan kunci persis seperti ini:
+
+        {
+            "program_studi": str,
+            "semester": int,
+            "jumlah_mahasiswa": int,
+            "jumlah_didampingi": int,
+        }
+
+    PERHATIAN: dataset memuat beberapa baris nilai untuk setiap mahasiswa.
+    Yang dihitung adalah jumlah ORANG, bukan jumlah baris. Menghitung baris
+    akan melipatgandakan angkanya, dan laporan yang salah hitung tidak hanya
+    keliru, tetapi juga membuat sel yang sebenarnya kecil tampak besar dan aman.
+
+    "jumlah_didampingi" adalah banyaknya mahasiswa berbeda yang memiliki
+    sedikitnya satu baris dengan status_pendampingan bernilai "Ya".
+
+    Petunjuk: collections.defaultdict(set) sudah diimpor di atas.
+    """
+    kelompok = collections.defaultdict(lambda: {
+        "mahasiswa": set(),
+        "didampingi": set()
+    })
+
+    for data in baris:
+        program_studi = data["program_studi"]
+        semester = int(data["semester"])
+        kode = data["kode_mahasiswa"]
+
+        kunci_kelompok = (program_studi, semester)
+
+        kelompok[kunci_kelompok]["mahasiswa"].add(kode)
+
+        if data["status_pendampingan"].strip().lower() == "ya":
+            kelompok[kunci_kelompok]["didampingi"].add(kode)
+
     hasil = []
-    for kunci in sorted(mahasiswa):
+
+    for (program_studi, semester), anggota in sorted(kelompok.items()):
         hasil.append({
-            "program_studi": kunci[0],
-            "semester": kunci[1],
-            "jumlah_mahasiswa": len(mahasiswa[kunci]),
-            "jumlah_didampingi": len(didampingi[kunci]),
+            "program_studi": program_studi,
+            "semester": semester,
+            "jumlah_mahasiswa": len(anggota["mahasiswa"]),
+            "jumlah_didampingi": len(anggota["didampingi"])
         })
-    
+
     return hasil
 
-
 # ---------------------------------------------------------------------
-# TODO 3 — Penekanan sel kecil
+# TODO 3 — Penyembunyian sel kecil
 # ---------------------------------------------------------------------
 
 
 def tekan_sel_kecil(ringkasan: list[dict], ambang: int = AMBANG_BAWAAN) -> list[dict]:
-    # Salin senarai masukan agar tidak mengubah aslinya
-    hasil = [dict(sel) for sel in ringkasan]
-    
-    # Kelompokkan indeks berdasarkan program studi untuk Aturan 3
-    indeks_per_prodi = collections.defaultdict(list)
-    for i, sel in enumerate(hasil):
-        indeks_per_prodi[sel["program_studi"]].append(i)
+    """Sembunyikan nilai yang terlalu kecil sebelum laporan diterbitkan.
 
-    # Evaluasi per program studi
-    for prodi, daftar_indeks in indeks_per_prodi.items():
-        tertekan_primer = 0
-        
-        # Aturan 1 dan 2
-        for i in daftar_indeks:
-            sel = hasil[i]
-            jm = sel["jumlah_mahasiswa"]
-            jd = sel["jumlah_didampingi"]
-            
-            # Aturan 1 (Primer): Jika mahasiswa < ambang, tekan keduanya
-            if jm < ambang:
-                sel["jumlah_mahasiswa"] = None
-                sel["jumlah_didampingi"] = None
-                tertekan_primer += 1
-            # Aturan 2 (Sensitif): Jika yang lolos Aturan 1 memiliki nilai didampingi yang rentan
-            else:
-                if jd < ambang or (jm - jd) < ambang:
-                    sel["jumlah_didampingi"] = None
-                    
-        # Aturan 3 (Sekunder): Jika tepat 1 sel terkena Aturan 1, cari sel sekunder untuk ditekan
-        if tertekan_primer == 1:
-            tersisa = [i for i in daftar_indeks if hasil[i]["jumlah_mahasiswa"] is not None]
-            if tersisa:
-                # Cari sel dengan jumlah mahasiswa terkecil, lalu semester terkecil jika seri
-                indeks_sekunder = min(tersisa, key=lambda i: (hasil[i]["jumlah_mahasiswa"], hasil[i]["semester"]))
-                hasil[indeks_sekunder]["jumlah_mahasiswa"] = None
-                hasil[indeks_sekunder]["jumlah_didampingi"] = None
+    Kembalikan senarai baru dengan kunci yang sama seperti masukan. Nilai
+    yang disembunyikan diganti None. Jangan mengubah senarai masukan.
+
+    Anggapan yang berlaku: laporan menerbitkan juga TOTAL jumlah_mahasiswa
+    per program studi. Anggapan inilah yang membuat aturan 3 diperlukan.
+
+    Aturan 1 — penyembunyian primer.
+        Bila jumlah_mahasiswa < ambang, sembunyikan jumlah_mahasiswa DAN
+        jumlah_didampingi pada sel itu. Menerbitkan jumlah_didampingi saat
+        jumlah_mahasiswa disembunyikan tetap membocorkan, karena pembaca
+        tahu jumlah orangnya sedikitnya sebesar angka itu.
+
+    Aturan 2 — penyembunyian atribut sensitif.
+        Untuk sel yang lolos aturan 1, sembunyikan jumlah_didampingi saja bila
+        jumlah_didampingi < ambang ATAU (jumlah_mahasiswa - jumlah_didampingi)
+        < ambang. Syarat kedua sama pentingnya: bila 8 dari 12 mahasiswa
+        didampingi, yang terbaca adalah bahwa hanya 4 orang yang tidak, dan
+        kelompok kecil yang terbentuk adalah kelompok yang tidak didampingi.
+
+    Aturan 3 — penyembunyian sekunder.
+        Dalam satu program studi, bila aturan 1 menyembunyikan tepat satu sel,
+        sembunyikan satu sel lagi (jumlah_mahasiswa dan jumlah_didampingi-nya),
+        karena satu sel yang disembunyikan dapat dihitung kembali dari selisih
+        terhadap total. Pilih sel dengan jumlah_mahasiswa terkecil di antara
+        yang tersisa; bila seri, pilih semester terkecil, supaya hasilnya
+        tidak bergantung urutan masukan.
+
+        Sembunyikan tepat satu sel tambahan, tidak lebih. Menyembunyikan lebih banyak
+        memang lebih aman, tetapi laporan yang tidak lagi berguna akan
+        ditinggalkan penggunanya, dan yang ditinggalkan tidak melindungi
+        siapa pun.
+    """
+    hasil = [dict(data) for data in ringkasan]
+
+    kelompok_prodi = collections.defaultdict(list)
+
+    for data in hasil:
+        kelompok_prodi[data["program_studi"]].append(data)
+
+    for data in hasil:
+        jumlah = data["jumlah_mahasiswa"]
+        didampingi = data["jumlah_didampingi"]
+
+        if jumlah < ambang:
+            data["jumlah_mahasiswa"] = None
+            data["jumlah_didampingi"] = None
+
+        elif didampingi < ambang or (jumlah - didampingi) < ambang:
+            data["jumlah_didampingi"] = None
+
+    for data_prodi in kelompok_prodi.values():
+        sel_primer = [
+            data for data in data_prodi
+            if data["jumlah_mahasiswa"] is None
+        ]
+
+        if len(sel_primer) == 1:
+            kandidat = [
+                data for data in data_prodi
+                if data["jumlah_mahasiswa"] is not None
+            ]
+
+            if kandidat:
+                tambahan = min(
+                    kandidat,
+                    key=lambda data: (
+                        data["jumlah_mahasiswa"],
+                        data["semester"]
+                    )
+                )
+
+                tambahan["jumlah_mahasiswa"] = None
+                tambahan["jumlah_didampingi"] = None
 
     return hasil
-
 
 # ---------------------------------------------------------------------
 # Sudah jadi — pratinjau hasil kerja Anda
@@ -206,7 +283,7 @@ def main() -> None:
     ringkasan = ringkas_kelompok(baris)
     ditekan = tekan_sel_kecil(ringkasan, AMBANG_BAWAAN)
 
-    print(f"\nLaporan setelah penekanan (ambang = {AMBANG_BAWAAN}):\n")
+    print(f"\nLaporan setelah penyembunyian (ambang = {AMBANG_BAWAAN}):\n")
     print(f"  {'Program studi':<26} {'Sem':>4} {'Mahasiswa':>10} {'Didampingi':>11}")
     for satu in sorted(ditekan, key=lambda s: (s["program_studi"], s["semester"])):
         mhs = "*" if satu["jumlah_mahasiswa"] is None else satu["jumlah_mahasiswa"]
@@ -215,7 +292,7 @@ def main() -> None:
             f"  {satu['program_studi']:<26} {satu['semester']:>4} "
             f"{str(mhs):>10} {str(dmp):>11}"
         )
-    print("\n  * = ditekan")
+    print("\n  * = disembunyikan")
 
 
 if __name__ == "__main__":
