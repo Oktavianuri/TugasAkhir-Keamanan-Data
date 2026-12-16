@@ -13,11 +13,14 @@
 ## 3. Anggota Kelompok dan Peran
 | Nama | NIM | Peran Utama | Bagian yang Dikerjakan |
 |---|---|---|---|
-| Amalia | 60124040 | Arsitek Sistem & Manajemen Risiko | Sampul, Tujuan & Ruang Lingkup Proyek, Arsitektur DFD, Trust Boundary & Risk Register (`project-charter.md`, `data-flow-diagram.md`, `risk-register.md`) |
-| *(Isi Nama Anggota 2)* | *(Isi NIM)* | *(Peran Anggota 2)* | *(Bagian Anggota 2 — diisi oleh anggota terkait)* |
-| *(Isi Nama Anggota 3)* | *(Isi NIM)* | *(Peran Anggota 3)* | *(Bagian Anggota 3 — diisi oleh anggota terkait)* |
+| Amalia Putri Setya Aryana | 60124040 | Arsitek Sistem & Manajemen Risiko | Sampul, Tujuan & Ruang Lingkup Proyek, Arsitektur DFD, Trust Boundary & Risk Register (`project-charter.md`, `data-flow-diagram.md`, `risk-register.md`) |
+| Sifa Sabrina | 60124023 | Analisis Privasi & Keamanan Pipeline | Analisis Privasi (PIA), Minimisasi Data, Retensi & Integritas Pipeline (`privacy-impact-analysis.md`, `pipeline/`, `data/manifest.sha256`) |
+| Daffa Oktavianuri Ramadhan | 60124024 | Pemodelan Ancaman & Keamanan API | Pemodelan Ancaman STRIDE & Hardening Starter FastAPI (`threat-model.md`, `api/`, `.env.example`) |
+| Rifa Gusti Pradipta | 60124032 | Pengujian Keamanan & Tata Kelola Risiko Residual | Pengujian Keamanan P14, Remediasi & Risiko Residual (`security-test-results.md`, `residual-risk.md`, `bukti_p14.md`) |
+| Alfico Agra Rasya Valentino | 60124033 | Kontrol Akses, Kriptografi & Respons Insiden | Database *Least Privilege*, View, Kriptografi & Respons Insiden (`access-control-and-cryptography.md`, `incident-response.md`, `database/`, `backup/`, `logs_insiden/`) |
 
 ## 4. Definisi Selesai (Definition of Done)
 - Seluruh 9 dokumen arsitektur, tata kelola risiko, privasi, respons insiden, dan hasil pengujian di direktori `docs/` terisi lengkap dan konsisten lintas ID (`E-*`, `P-*`, `D-*`, `F-*`, `TB-*`, `T-*`, `R-*`, `UJI-*`).
 - Tidak terdapat kredensial aktif, kata sandi *hardcoded*, berkas `.env`, maupun data pribadi nyata di dalam paket arsip pengumpulan.
 - Seluruh *pipeline* validasi, promosi data P11, kontrol akses *database*, penyamaran data sensitif, dan rangkaian pengujian keamanan (`pytest` serta pengujian rancangan kelompok) lulus verifikasi dengan bukti terlampir.
+```[cite: 3, 6]
