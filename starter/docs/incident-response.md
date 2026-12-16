@@ -1,25 +1,63 @@
-# Prosedur Respons Insiden Kelompok
+# Incident Response Plan & Post-P12 Review
 
-> **Tahap:** Dibentuk pada P6 (bagian pemberitahuan kebocoran data), ditinjau kembali setelah *tabletop* P12, dan diverifikasi ulang pada P14.
+**Proyek:** Secure Academic Data Pipeline (`SSD1033`)  
+**Kelompok:** 3  
+**Penanggung Jawab Jalur:** Alfico Agra Rashya Valentino (`60124033`)  
+**Tahap:** P06, ditinjau ulang pasca-Tabletop P12
 
-## 1. Klasifikasi Tingkat dan Triase
-- **Event / Alert / Insiden:**
-  - **Event:** Aktivitas normal yang tercatat di `logs/api.log`, `logs/pipeline.log`, atau `log_aktivitas` (misalnya akses `berhasil` dengan `korelasi_id`).
-  - **Alert:** Pola anomali yang memerlukan verifikasi, misalnya lonjakan status `ditolak` (`401`/`403`) dari satu aktor/kunci dalam waktu singkat atau kegagalan gerbang keutuhan SHA-256.
-  - **Insiden:** Kejadian terkonfirmasi yang melanggar kerahasiaan, integritas, atau ketersediaan (misalnya kebocoran kunci API, pembacaan data lintas pemilik/BOLA, modifikasi data mentah, atau kegagalan pemulihan basis data).
-- **Kriteria triase (keparahan, cakupan, kemendesakan, eskalasi):**
-  - **Kritis/Tinggi (eskalasi segera):** Kebocoran kredensial/kunci (`.env`, log), akses tidak sah ke `status_pendampingan` atau tabel dasar `nilai_akademik`, atau perubahan berkas mentah tanpa otorisasi.
-  - **Sedang:** Kegagalan validasi masukan API, percobaan BOLA berulang yang sudah tertahan `403`, atau kegagalan muat staging yang ter-rollback bersih.
-  - **Rendah:** Kesalahan format permintaan tunggal dari klien tanpa dampak kebocoran data.
+---
 
-## 2. Langkah Penanganan Insiden
-1. **Deteksi & Kronologi:** Kumpulkan log `logs/api.log`, `logs/pipeline.log`, dan `log_aktivitas` memakai `korelasi_id` (tanpa menyunting log asli).
-2. **Containment (tanpa merusak bukti):** Nonaktifkan/rotasi kunci atau akun terdampak pada `.env` / MySQL (jangan hapus akun atau log agar jejak bukti tetap utuh).
-3. **Eradication:** Tutup akar penyebab (misalnya perbaiki otorisasi, *parameterized query*, validasi `Query()`, atau sanitasi log pada `api/pencatatan.py`).
-4. **Recovery & Verifikasi:** Pulihkan basis data bila perlu via `starter/cadangan_pulih.py`, verifikasi `CHECKSUM TABLE` / hash manifest SHA-256, dan jalankan uji positif serta negatif (`kumpulkan_bukti_p14.py` & `pytest`).
-5. **Komunikasi Kebocoran Data Pribadi:** Pemberitahuan tertulis kepada subjek data dan pihak berwenang paling lambat 3×24 jam sesuai ketentuan UU PDP (memuat data pribadi yang terungkap, kapan dan bagaimana data terungkap, serta upaya penanganan dan pemulihan).
+## 1. Klasifikasi Kejadian (*Event*, *Alert*, *Insiden*)
 
-## 3. Lessons Learned dari Tabletop P12
-- **Kontrol yang masih kurang dari latihan P12 (ditinjau kembali pada P14):**
-  1. **Rotasi kunci API masih manual dan belum ada *rate limiting* otomatis:** Pada simulasi kebocoran kunci API di P12, pencabutan kunci memerlukan penyuntingan `.env` dan restart layanan secara manual, serta belum ada pembatasan laju (*rate limiter*) otomatis untuk menahan percobaan berulang sebelum tim merespons. Kondisi ini dinilai kembali pada P14 (`residual-risk.md` #2): sebagian risiko kebocoran di log sudah diperkecil melalui sanitasi field `objek` (`UJI-13`), namun ketiadaan token berumur pendek & *rate limiting* tetap dicatat sebagai **risiko residual yang diterima sementara** di lingkungan laboratorium.
-  2. **Kesiapan bukti korelasi & sanitasi log:** Latihan P12 menegaskan pentingnya `korelasi_id` untuk menelusuri kronologi lintas `logs/api.log` dan `log_aktivitas`, serta memastikan field log tidak membocorkan token mentah (diperbaiki pada `TEMUAN-01` / `UJI-13`).
+| Tingkat | Definisi | Contoh pada Sistem | Tindakan |
+|---|---|---|---|
+| **Event** | Satu kejadian tunggal yang tercatat di log | 1 kali `baca_nilai` berhasil pada jam kerja, atau 1 kali penolakan kunci API anonim tunggal | Dicatat saja di `api.log` / `pipeline.log` / `log_aktivitas` |
+| **Alert** | Pola anomali yang menonjol dalam rentang waktu singkat | Lonjakan 5 kali penolakan (`ditolak`) beruntun dari satu aktor (`dosen_wali_demo`) dalam ~2 menit pada dini hari | Ditinjau oleh manusia (auditor / administrator) |
+| **Insiden** | Pelanggaran keamanan atau akses tidak wajar yang terbukti terjadi | Aktor yang sama mengekstrak 12 data nilai mahasiswa berbeda (48 catatan) dan membaca `v_ringkasan_kelulusan` (126 sel) dengan pola otomatis di luar jam kerja | Direspons penuh sesuai prosedur penanganan insiden |
+
+---
+
+## 2. Kriteria Triase
+
+Setiap *alert* atau dugaan insiden dinilai berdasarkan 4 dimensi:
+1. **Keparahan (Dampak CIA):** Apakah menyangkut kerahasiaan (kebocoran data nilai/identitas), integritas (perubahan data), atau ketersediaan (layanan mati).
+2. **Cakupan:** Jumlah akun, *endpoint*, dan objek data mahasiswa yang terdampak.
+3. **Kemendesakan:** Apakah aktivitas mencurigakan masih berlangsung atau sudah berhenti.
+4. **Eskalasi:** Penentuan pihak yang wajib dihubungi (Administrator sistem/database, penanggung jawab keamanan, serta dosen/pengelola lab bila menyangkut insiden nyata).
+
+---
+
+## 3. Prosedur Penanganan Inti
+
+1. **Deteksi & Triase:**
+   - Gabungkan dan saring log menggunakan `python starter/baca_log.py` (`--ringkas`, `--aktor`, `--hasil ditolak`, `--sejak`/`--sampai`) dengan menautkan kejadian lewat `korelasi_id`.
+   - Aturan utama: *bukti lebih dahulu, tuduhan mengikuti* — setiap klaim kronologi harus merujuk baris log; keterbatasan log (misalnya tidak adanya alamat IP) dicatat apa adanya.
+2. **Containment (Pembatasan Tanpa Merusak Bukti):**
+   - Salin dan amankan berkas log asli terlebih dahulu (*chain of custody*: catat waktu pengambilan, petugas, sumber log, dan hitung hash **SHA-256** berkas log).
+   - Lakukan pembatasan sementara (cabut/nonaktifkan sementara kunci API atau akses akun terkait). **Jangan langsung menghapus akun** agar jejak investigasi dan bukti tidak hilang.
+3. **Eradication (Penutupan Akar Penyebab):**
+   - Cabut permanen kredensial yang diduga bocor, hapus salinan *plaintext* yang tidak semestinya, dan terbitkan kunci baru (rotasi kunci).
+   - Perketat hak akses sesuai *least privilege* (misalnya mencabut akses ke *view* yang tidak dibutuhkan peran tersebut).
+4. **Recovery & Verification (Pemulihan & Pembuktian):**
+   - Meskipun insiden hanya berupa pembacaan data, tetap lakukan verifikasi integritas dengan mencocokkan jumlah baris dan *checksum* SHA-256 tabel utama terhadap cadangan terakhir (`starter/cadangan_pulih.py`), serta pastikan `GRANT SELECT` pada *view* tetap sesuai.
+   - Uji ulang jalan masuk lama (harus mengembalikan `HTTP 401`/`403`) dan pantau log pascapemulihan.
+5. **Pemberitahuan Insiden (*Breach Notification*):**
+   - Jika terbukti terjadi kebocoran data pribadi mahasiswa, catat cakupan data terdampak, laporkan ke pengelola sistem/dosen pengampu, dan siapkan pemberitahuan sesuai prinsip kepatuhan UU No. 27 Tahun 2022 (UU PDP).
+
+---
+
+## 4. Pembaruan & *Lessons Learned* Pasca-Tabletop P12
+
+Berdasarkan latihan *tabletop* P12 (analisis insiden anomali akses `dosen_wali_demo` pada log sintetik):
+
+1. **Kontrol yang Terbukti Bekerja:**
+   - Autentikasi kunci API (menolak akses anonim tanpa kunci valid).
+   - Pembatasan hak akses berbasis peran / RBAC (menolak 5 percobaan akses mahasiswa lintas prodi).
+   - Pencatatan aktivitas (*logging* terstruktur dengan `korelasi_id`) yang membuat pola akses dini hari dapat ditelusuri.
+2. **Celah Kontrol yang Ditemukan (*Kontrol yang Kurang*):**
+   - **Belum ada *rate limiting* & pemblokiran otomatis:** Sistem membiarkan 18 permintaan beruntun dengan jeda 2–14 detik dan 5 penolakan berturut-turut tanpa pemblokiran sementara.
+   - **Belum ada peringatan dini otomatis (*alerting*):** Anomali pukul 02:03–02:05 baru disadari saat tinjauan manual auditor pukul 09:15.
+   - **Hak akses masih terlalu longgar pada peran tertentu:** `dosen_wali_demo` masih dapat membaca `v_ringkasan_kelulusan` yang pada pola normal hanya dipakai analis.
+   - **Keterbatasan log:** `api.log` belum mencatat alamat IP atau identitas perangkat pengirim.
+3. **Tindak Lanjut ke Risiko Residual (`docs/residual-risk.md`):**
+   - Temuan dari P12 mengenai keterbatasan *alerting* otomatis, *rate limiting*, dan pelacakan IP/perangkat pada `api.log` dicatat sebagai masukan langsung untuk evaluasi risiko residual pada Tahap 4 (P14).
