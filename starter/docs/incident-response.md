@@ -1,7 +1,54 @@
 # Incident Response Plan & Post-P12 Review
-
 **Proyek:** Secure Academic Data Pipeline (`SSD1033`)  
 **Kelompok:** 3  
+**Penanggung Jawab Jalur:**Sifa Sabrina (`60124033`) 
+
+---
+
+## 6. Hasil Pengujian Keamanan UJI-05 sampai UJI-07
+
+Pengujian dilakukan untuk memastikan keamanan proses validasi, konsistensi hasil pipeline, dan integritas berkas masukan pada proyek Secure Academic Data Pipeline.
+
+### UJI-05 — Pengujian Validasi Data
+
+- **Tujuan:** Memastikan data yang masuk diperiksa berdasarkan aturan validasi.
+- **Prosedur:** Menjalankan pemeriksaan pipeline terhadap data akademik.
+- **Hasil:** Tiga belas aturan validasi berhasil terdeteksi dan diperiksa satu per satu.
+- **Status:** LULUS.
+
+### UJI-06 — Pengujian Reproduksibilitas Pipeline
+
+- **Tujuan:** Memastikan proses pipeline menghasilkan keluaran yang konsisten ketika dijalankan kembali.
+- **Prosedur:** Menjalankan pipeline sebanyak dua kali dan membandingkan hash hasilnya.
+- **Hasil:** Kedua proses menghasilkan SHA-256 yang sama:
+  `329eba7e1ec71dfae15aafb369e0033733d43effdbddc6efdbd105148e38e20a`
+- **Status:** LULUS.
+
+### UJI-07 — Pengujian Integritas Berkas Masukan
+
+- **Tujuan:** Memastikan berkas masukan yang tidak sesuai dengan manifest tidak dapat diproses.
+- **Prosedur:** Menguji berkas yang tidak dikenal dan berkas tercatat yang telah mengalami perubahan.
+- **Hasil:** Berkas yang tidak sesuai ditolak oleh pemeriksaan integritas.
+- **Status:** LULUS.
+
+### Ringkasan Hasil Pengujian
+
+| Kode Uji | Aspek Pengujian | Hasil |
+|---|---|---|
+| UJI-05 | Validasi data | LULUS |
+| UJI-06 | Reproduksibilitas pipeline | LULUS |
+| UJI-07 | Integritas berkas masukan | LULUS |
+
+Pemeriksaan dilakukan menggunakan perintah:
+
+```powershell
+python starter\periksa_hasil_p10.py
+```
+
+Hasil pemeriksaan menunjukkan bahwa **PIPELINE PERTEMUAN 10 LOLOS PEMERIKSAAN**. Pemeriksaan yang bergantung pada konfigurasi `.env` masih dilewati karena `.env` belum diisi.
+
+
+
 **Penanggung Jawab Jalur:** Alfico Agra Rashya Valentino (`60124033`)  
 **Tahap:** P06, ditinjau ulang pasca-Tabletop P12
 
