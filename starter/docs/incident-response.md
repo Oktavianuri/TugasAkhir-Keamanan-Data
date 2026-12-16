@@ -1,7 +1,8 @@
 # Incident Response Plan & Post-P12 Review
 **Proyek:** Secure Academic Data Pipeline (`SSD1033`)  
+**Proyek:** Secure Academic Data Pipeline (`SSD1033`) 
 **Kelompok:** 3  
-**Penanggung Jawab Jalur:**Sifa Sabrina (`60124033`) 
+**Penanggung Jawab Jalur:**Sifa Sabrina (`60124023`) 
 
 ---
 
